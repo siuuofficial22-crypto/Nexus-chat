@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: messages
+    // Document ID: auto-generated
+    // Fields:
+    //   - text: string (required, max 1000 chars)
+    //   - uid: string (required, matches auth.uid)
+    //   - displayName: string (required, max 100 chars)
+    //   - photoURL: string (optional, max 500 chars)
+    //   - createdAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "hajera.zareen79@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['text', 'uid', 'displayName', 'createdAt']) &&
+             data.text is string && data.text.size() <= 1000 &&
+             data.uid == request.auth.uid &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.createdAt is timestamp &&
+             (!('fileUrl' in data) || (data.fileUrl is string && data.fileUrl.size() <= 1000)) &&
+             (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 255)) &&
+             (!('fileType' in data) || (data.fileType is string && data.fileType.size() <= 100));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /messages/{messageId} {
+      // Allow reading for authenticated users
+      allow read: if isAuthenticated();
+      
+      // Allow creating if authenticated and data is valid
+      allow create: if isAuthenticated() && isValidMessage(request.resource.data);
+      
+      // No updates or deletes for now (immutable chat log)
+      allow update, delete: if isAdmin();
+    }
+
+    match /users/{userId} {
+      // Allow reading own profile or by admin
+      allow read: if isOwner(userId) || isAdmin();
+      
+      // Allow creating/updating own profile
+      allow create, update: if isOwner(userId) && 
+        request.resource.data.keys().hasAny(['displayName', 'photoURL', 'lastSeen']) &&
+        (!('role' in request.resource.data) || isAdmin());
+    }
+  }
+}

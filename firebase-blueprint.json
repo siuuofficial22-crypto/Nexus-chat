@@ -1,0 +1,26 @@
+{
+  "entities": {
+    "Message": {
+      "title": "Message",
+      "description": "A chat message sent by a user",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string", "description": "The content of the message" },
+        "uid": { "type": "string", "description": "The UID of the sender" },
+        "displayName": { "type": "string", "description": "The display name of the sender" },
+        "photoURL": { "type": "string", "description": "The avatar URL of the sender" },
+        "fileUrl": { "type": "string", "description": "The URL of the uploaded file" },
+        "fileName": { "type": "string", "description": "The name of the uploaded file" },
+        "fileType": { "type": "string", "description": "The MIME type of the uploaded file" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the message was sent" }
+      },
+      "required": ["text", "uid", "displayName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/messages": {
+      "schema": "Message",
+      "description": "Global chat messages"
+    }
+  }
+}
